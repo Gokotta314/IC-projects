@@ -123,32 +123,40 @@ matlab仿真与验证
 
 这段代码对无校准、采用旋转平均技术、采用旋转平均技术和LMS算法、采用旋转平均技术和LMS算法并加入伪随机数等方案进行仿真，对比误差和线性度参数，下面将展示仿真结果。
 在无校准的情况下，对于随机输入，输出结果的误差如图所示，最大误差约为$2.5×10^{-3}$ mV。
+
 <img width="466" height="366" alt="无校准error" src="https://github.com/user-attachments/assets/971a2787-0d8f-4078-bcfc-bd6649c8936e" />
 
 无校准情况下的DNL和INL如图所示。
+
 <img width="446" height="354" alt="无校准DNL" src="https://github.com/user-attachments/assets/2099aeca-2f5c-4151-a2b9-c119e4e3b477" />
 <img width="451" height="357" alt="无校准INL" src="https://github.com/user-attachments/assets/7fc81d53-4e45-4e88-b91a-cae1d10db17c" />
 
 采用旋转平均技术，对于随机输入，进行四次转换并取平均作为输出结果，输出结果误差如图所示，最大误差降为$7×10^{-4}$ mV。
+
 <img width="462" height="368" alt="旋转平均error" src="https://github.com/user-attachments/assets/0e81dccc-34a6-4b9e-89a1-0ccd085ac224" />
 
 采用旋转平均技术后的DNL和INL如图所示，均减小至原本的一半以下。
+
 <img width="450" height="350" alt="旋转平均DNL" src="https://github.com/user-attachments/assets/f9033b4b-b19b-465d-b183-76217ae3cbbe" />
 <img width="457" height="350" alt="旋转平均INL" src="https://github.com/user-attachments/assets/745a6539-ba3f-41eb-a51b-b8de73d82cb2" />
 
 在旋转平均技术的基础上，用LMS算法对权重进行校准，对于随机输入，以四次转换的平均作为理想值进行校准，用校准后的权重计算输出结果，误差如图所示。
+
 <img width="332" height="780" alt="LMSerror" src="https://github.com/user-attachments/assets/f5eb1fad-730f-4d4b-8f20-1f25e6f2a204" />
 
 LMS算法对电容权重进行校准，可以在20000次转换内完成收敛，仿真结果显示，在一段时间内四组转换结果与理想值的误差均逐渐减小。
 
 但是在20000次迭代后反而会出现误差逐渐增大的情况，出现这种现象的原因是，LMS算法中将四次平均的结果作为伪理想值，对电容权重进行校准，使四次转换结果接近平均值，但是当四次转换结果同时偏离真正的理想值时，平均的结果也会偏离，如图所示，即出现局部最优的情况。
+
 <img width="446" height="385" alt="LMSpravgerror" src="https://github.com/user-attachments/assets/cb8c7ea4-1fad-4d7e-b8c3-d3eddc6ec42c" />
 
 在LMS算法对权重迭代时加入伪随机数干扰，使结果向不同的方向偏离，避免局部最优，使误差进一步减小。对于随机输入，用校准后的权重计算输出结果，误差如图所示，最大误差进一步降为$4×10^{-4}$ mV。
+
 <img width="334" height="734" alt="LMSprerror" src="https://github.com/user-attachments/assets/9431561f-7418-4ac7-bf5f-eb1881ad5aee" />
 
 
 校准后DNL和INL如图所示，DNL改善为1 LSB，INL改善为0.5 LSB。
+
 <img width="453" height="352" alt="LMSDNL" src="https://github.com/user-attachments/assets/0d0edcde-c30c-40d4-ad46-02812faa2682" />
 <img width="452" height="352" alt="LMSINL" src="https://github.com/user-attachments/assets/42460516-2630-4b40-9469-abf7bf927388" />
 
@@ -168,7 +176,8 @@ LMS算法在20000次转换（耗时约1ms）内完成收敛，可以将误差范
 
 定义状态：IDLE（2’b00）、UPDATE\_EM（2’b01）、UPDATE\_E（2’b10）、COMPUTE（2’b11）。由于是并行操作，下文中将用e、em和w表示e1$\sim$e4、em1$\sim$em4和w1$\sim$w4。
 
-状态转换示意图如图所示
+状态转换示意图如图所示。
+
 <img width="154" height="305" alt="状态转换示意图" src="https://github.com/user-attachments/assets/f051ddeb-0feb-4b24-a429-2cf23a2ca500" />
 
 空闲状态IDLE：初始化计数器cnt=0，等待LMS模块使能信号en激活。若使能信号en有效，且M=4'b0001，代表第一次转换完成，进入UPDATE\_EM状态，否则保持IDLE状态。
