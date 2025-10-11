@@ -5,9 +5,9 @@ Successive approximation register SAR ADCs are commonly adopted because of their
 
 最小均方LMS（Least Mean Squares）算法是一种基于梯度下降法的自适应滤波算法,通过最小化误差平方均值来优化系数。LMS算法的目的是通过迭代逐步调整滤波器系数使输出结果与期望输出之间的误差逐步减小。本项目主要参考文献Digital_Background-Calibration_Algorithm_for_Split_ADC_Architecture进行LMS校准。
 
-针对本项目研究的12位SAR ADC电容失配误差问题，最终输出结果为电容权重$W_i$与数字输出$d_i$按位相乘的结果，即：$result=\sum_{i=0}^{11}W_i\cdot d_i$。由于电容失配的影响，实际电容权重偏离理想电容权重，此时如果仍然使用理想电容权重计算输出结果，输出结果相对理想输出$result_{ideal}$会存在一个偏差，即：
+针对本项目研究的12位SAR ADC电容失配误差问题，最终输出结果为电容权重$W_i$与数字输出$d_i$按位相乘的结果，即：![公式](https://latex.codecogs.com/svg.latex?\Large&space;result=\sum_{i=0}^{11}W_i\cdot d_i)。由于电容失配的影响，实际电容权重偏离理想电容权重，此时如果仍然使用理想电容权重计算输出结果，输出结果相对理想输出$result_{ideal}$会存在一个偏差，即：
 ![公式](https://latex.codecogs.com/svg.latex?\Large&space;result=result_{ideal}+error)
-
+![公式](https://latex.codecogs.com/svg.latex?\Large&space;result=\sum_{i=0}^{11}W_i\cdot d_i)
 该偏差error实际上是由用于计算的电容权重与实际电容权重之间的偏差导致的，用$\epsilon_i$表示电容权重误差$(W_i-W_{i_{real}})$,则输出结果为：
 $$
 result=result_{ideal}+\sum_{i=0}^{11}\epsilon_id_i
