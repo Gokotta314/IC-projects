@@ -1,0 +1,128 @@
+%DNLINL 
+N_bit = 12; %12 bits DAC 
+Vref = 1; %reference Voltage 1V 
+VCM = Vref/2; 
+LSB = Vref/(2.^N_bit); 
+C_con_ideal = [2048,1024,512,256,128,64,32,16,8,4,2,1,1]; 
+C_g_ideal = [512,256,128,64,32,16,8,4,2,1,1]; %ideal weight 
+N1 = zeros(1,N_bit); 
+P1 = zeros(1,N_bit); 
+Vin = []; 
+Vouta = []; 
+Vout1 = []; 
+VoutLMS = []; 
+DNL1 = [0,0]; 
+INL1 = [0,0]; 
+DNLa = [0,0]; 
+INLa = [0,0]; 
+DNLLMS = [0,0]; 
+INLLMS = [0,0]; 
+in_last = 0; 
+result_real = 0; 
+h = waitbar(0,'please wait'); 
+ 
+%DAC structure 
+for code = 0:4095; 
+VIN = code*LSB; 
+VIP = 1 - code*LSB; 
+%conversion1 
+VTN = VIN; 
+VTP = VIP; 
+for i=1:N_bit 
+    if VTN>VTP
+        N1(i) = 1; 
+        P1(i) = 0; 
+        VTN = VTN - VCM*C_con1_N(i)/C_Ntotal; 
+        VTP = VTP + VCM*C_con1_P(i)/C_Ptotal; 
+    else 
+        N1(i) = 0; 
+        P1(i) = 1; 
+        VTN = VTN + VCM*C_con1_N(i)/C_Ntotal; 
+        VTP = VTP - VCM*C_con1_P(i)/C_Ptotal; 
+    end 
+end 
+%conversion2 
+VTN = VIN; 
+VTP = VIP; 
+for i=1:N_bit 
+    if VTN>VTP 
+        N2(i) = 1; 
+        P2(i) = 0; 
+        VTN = VTN - VCM*C_con2_N(i)/C_Ntotal; 
+        VTP = VTP + VCM*C_con2_P(i)/C_Ptotal; 
+    else 
+        N2(i) = 0; 
+        P2(i) = 1; 
+        VTN = VTN + VCM*C_con2_N(i)/C_Ntotal; 
+        VTP = VTP - VCM*C_con2_P(i)/C_Ptotal; 
+    end 
+end 
+%conversion3 
+VTN = VIN; 
+VTP = VIP; 
+for i=1:N_bit 
+    if VTN>VTP 
+        N3(i) = 1; 
+        P3(i) = 0; 
+        VTN = VTN - VCM*C_con3_N(i)/C_Ntotal; 
+        VTP = VTP + VCM*C_con3_P(i)/C_Ptotal; 
+    else 
+        N3(i) = 0; 
+        P3(i) = 1; 
+        VTN = VTN + VCM*C_con3_N(i)/C_Ntotal; 
+        VTP = VTP - VCM*C_con3_P(i)/C_Ptotal; 
+    end 
+end 
+%conversion4 
+VTN = VIN; 
+VTP = VIP; 
+for i=1:N_bit 
+    if VTN>=VTP 
+        N4(i) = 1; 
+        P4(i) = 0; 
+        VTN = VTN - VCM*C_con4_N(i)/C_Ntotal; 
+        VTP = VTP + VCM*C_con4_P(i)/C_Ptotal; 
+    else 
+        N4(i) = 0; 
+        P4(i) = 1; 
+        VTN = VTN + VCM*C_con4_N(i)/C_Ntotal; 
+        VTP = VTP - VCM*C_con4_P(i)/C_Ptotal; 
+    end 
+end 
+result_ideal = code*LSB; 
+average_result = ( (N1-P1 + N2-P2 + N3-P3 + N4-P4).*w_ideal )/4;
+modified_result = round(average_result/LSB)*LSB; 
+resulta = sum(modified_result)/(sum(C_con_ideal)-1); 
+result1 = sum((N2-P2).*C_con_ideal(1:N_bit))/(sum(C_con_ideal)-1); 
+resultLMS = sum((N2-P2).*w2)/(sum(C_con_ideal)-1); 
+error = result_real - result_ideal; 
+Vin = [Vin,code*LSB]; 
+Vouta = [Vouta,resulta]; 
+Vout1 = [Vout1,result1]; 
+VoutLMS = [VoutLMS,resultLMS]; 
+str=['running',num2str(code/4095*100),'%']; waitbar(code/4095,h,str) 
+end 
+ 
+for k = 2:4096
+    DNLa(k-1) = ((Vouta(k) - Vouta(k-1))/2/LSB) - 1; 
+    INLa(k) = INLa(k-1) + DNLa(k-1); 
+    DNL1(k-1) = ((Vout1(k) - Vout1(k-1))/2/LSB) - 1; 
+    INL1(k) = INL1(k-1) + DNL1(k-1); 
+    DNLLMS(k-1) = ((VoutLMS(k) - VoutLMS(k-1))/2/LSB) - 1; 
+    INLLMS(k) = INLLMS(k-1) + DNLLMS(k-1); 
+end 
+delete(h); 
+ 
+%display 
+figure;
+plot(DNL1);
+figure; 
+plot(INL1); 
+figure; 
+plot(DNLa); 
+figure; 
+plot(INLa); 
+figure; 
+plot(DNLLMS); 
+figure; 
+plot(INLLMS);

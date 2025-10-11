@@ -1,0 +1,271 @@
+%LMS 
+N_bit = 12; %12 bits DAC 
+Vref = 1; %reference Voltage 1V 
+VCM = Vref/2; 
+LSB = Vref/(2.^N_bit); 
+C_con_ideal = [2048,1024,512,256,128,64,32,16,8,4,2,1,1];
+C_g_ideal = [512,256,128,64,32,16,8,4,2,1,1]; %ideal weight 
+%mismatch(+-1%) 
+rng(0); 
+mismatch = 1 + 0.01*(2*rand(1,8*(N_bit+1-2)) - 1); 
+C_g1_N = C_g_ideal.*mismatch(1:N_bit-1); 
+C_g2_N = C_g_ideal.*mismatch(N_bit:2*(N_bit-1)); 
+C_g3_N = C_g_ideal.*mismatch(2*(N_bit-1)+1:3*(N_bit-1)); 
+C_g4_N = C_g_ideal.*mismatch(3*(N_bit-1)+1:4*(N_bit-1)); 
+C_Ntotal = sum(C_g1_N)+sum(C_g2_N)+sum(C_g3_N)+sum(C_g4_N);
+C_g1_P = C_g_ideal;%.*mismatch(4*(N_bit-1)+1:5*(N_bit-1)); 
+C_g2_P = C_g_ideal;%.*mismatch(5*(N_bit-1)+1:6*(N_bit-1)); 
+C_g3_P = C_g_ideal;%.*mismatch(6*(N_bit-1)+1:7*(N_bit-1)); 
+C_g4_P = C_g_ideal;%.*mismatch(7*(N_bit-1)+1:8*(N_bit-1)); 
+C_Ptotal = sum(C_g1_P)+sum(C_g2_P)+sum(C_g3_P)+sum(C_g4_P); 
+%4 groups 
+C_con1_N = [sum(C_g1_N)+sum(C_g2_N),sum(C_g3_N),C_g4_N]; 
+C_con1_P = [sum(C_g1_P)+sum(C_g2_P),sum(C_g3_P),C_g4_P]; 
+C_con2_N = [sum(C_g2_N)+sum(C_g3_N),sum(C_g4_N),C_g1_N]; 
+C_con2_P = [sum(C_g2_P)+sum(C_g3_P),sum(C_g4_P),C_g1_P]; 
+C_con3_N = [sum(C_g3_N)+sum(C_g4_N),sum(C_g1_N),C_g2_N]; 
+C_con3_P = [sum(C_g3_P)+sum(C_g4_P),sum(C_g1_P),C_g2_P]; 
+C_con4_N = [sum(C_g4_N)+sum(C_g1_N),sum(C_g2_N),C_g3_N]; 
+C_con4_P = [sum(C_g4_P)+sum(C_g1_P),sum(C_g2_P),C_g3_P]; 
+w_ideal = [2048,1024,512,256,128,64,32,16,8,4,2,1]; 
+w1 = w_ideal; 
+w2 = w_ideal; 
+w3 = w_ideal; 
+w4 = w_ideal; 
+e_m1 = zeros(1,N_bit); 
+e_m2 = zeros(1,N_bit); 
+e_m3 = zeros(1,N_bit); 
+e_m4 = zeros(1,N_bit); 
+e1 = zeros(1,N_bit); 
+e2 = zeros(1,N_bit); 
+e3 = zeros(1,N_bit); 
+e4 = zeros(1,N_bit); 
+e1_old = zeros(1,N_bit); 
+e2_old = zeros(1,N_bit); 
+e3_old = zeros(1,N_bit); 
+e4_old = zeros(1,N_bit); 
+e_old = [e1,e2,e3,e4]; 
+cnt = 0; 
+cnt1 = 1; 
+cnt2 = 1; 
+cnt3 = 1; 
+cnt4 = 1; 
+%LMS parameter 
+ue = 1/32; 
+uw = 1/1024;
+%analysis 
+N1 = zeros(1,N_bit); 
+P1 = zeros(1,N_bit); 
+d1 = zeros(1,N_bit); 
+N2 = zeros(1,N_bit); 
+P2 = zeros(1,N_bit); 
+d2 = zeros(1,N_bit); 
+N3 = zeros(1,N_bit); 
+P3 = zeros(1,N_bit); 
+d3 = zeros(1,N_bit); 
+N4 = zeros(1,N_bit); 
+P4 = zeros(1,N_bit); 
+d4 = zeros(1,N_bit); 
+Vin = []; 
+Vout = []; 
+DNL = []; 
+INL = []; 
+in_last = 0; 
+result_real = 0; 
+error_record1 =[]; 
+error_record2 =[]; 
+error_record3 =[]; 
+error_record4 =[]; 
+errora_record =[]; 
+error_record =[]; 
+error_recordn =[]; 
+h = waitbar(0,'please wait'); 
+number = 6000; 
+ 
+%DAC structure 
+for k = 1:number 
+    rng('shuffle');
+    in = rand(1); 
+    VIN = in; 
+    VIP = 1 - in; 
+    %conversion1 
+    VTN = VIN; 
+    VTP = VIP; 
+    for i=1:N_bit 
+        if VTN>VTP
+            N1(i) = 1; 
+            P1(i) = 0; 
+            d1(i) = N1(i)-P1(i);
+            VTN = VTN - VCM*C_con1_N(i)/C_Ntotal; 
+            VTP = VTP + VCM*C_con1_P(i)/C_Ptotal; 
+        else 
+            N1(i) = 0; 
+            P1(i) = 1; 
+            d1(i) = N1(i)-P1(i);
+            VTN = VTN + VCM*C_con1_N(i)/C_Ntotal; 
+            VTP = VTP - VCM*C_con1_P(i)/C_Ptotal; 
+        end 
+    end 
+    result1 = sum(d1.*w1);
+    %conversion2 
+    VTN = VIN; 
+    VTP = VIP; 
+    for i=1:N_bit 
+        if VTN>VTP 
+            N2(i) = 1; 
+            P2(i) = 0; 
+            d2(i) = N2(i)-P2(i);
+            VTN = VTN - VCM*C_con2_N(i)/C_Ntotal; 
+            VTP = VTP + VCM*C_con2_P(i)/C_Ptotal; 
+        else 
+            N2(i) = 0; 
+            P2(i) = 1; 
+            d2(i) = N2(i)-P2(i);
+            VTN = VTN + VCM*C_con2_N(i)/C_Ntotal; 
+            VTP = VTP - VCM*C_con2_P(i)/C_Ptotal; 
+        end 
+    end 
+    result2 = sum(d2.*w2);
+    %conversion3 
+    VTN = VIN; 
+    VTP = VIP; 
+    for i=1:N_bit 
+        if VTN>VTP 
+            N3(i) = 1; 
+            P3(i) = 0; 
+            d3(i) = N3(i)-P3(i);
+            VTN = VTN - VCM*C_con3_N(i)/C_Ntotal; 
+            VTP = VTP + VCM*C_con3_P(i)/C_Ptotal; 
+        else 
+            N3(i) = 0; 
+            P3(i) = 1; 
+            d3(i) = N3(i)-P3(i);
+            VTN = VTN + VCM*C_con3_N(i)/C_Ntotal; 
+            VTP = VTP - VCM*C_con3_P(i)/C_Ptotal; 
+        end 
+    end 
+    result3 = sum(d3.*w3);
+    %conversion4 
+    VTN = VIN; 
+    VTP = VIP; 
+    for i=1:N_bit 
+        if VTN>=VTP 
+            N4(i) = 1; 
+            P4(i) = 0; 
+            d4(i) = N4(i)-P4(i);
+            VTN = VTN - VCM*C_con4_N(i)/C_Ntotal; 
+            VTP = VTP + VCM*C_con4_P(i)/C_Ptotal; 
+        else 
+            N4(i) = 0; 
+            P4(i) = 1; 
+            d4(i) = N4(i)-P4(i);
+            VTN = VTN + VCM*C_con4_N(i)/C_Ntotal; 
+            VTP = VTP - VCM*C_con4_P(i)/C_Ptotal; 
+        end 
+    end 
+    result4 = sum(d4.*w4);
+    result_av = (result1+result2+result3+result4)/4; 
+    d = [d1,d2,d3,d4]; 
+    %con1 
+    dif = result1 - result_av; 
+    if dif ~= 0 
+        term = sum(e1_old.*d1) - sum(e_old.*d)/4; 
+        %solve the matrix by generations 
+        e_m1(cnt1) = d1(cnt1)*( dif - (term-e1_old(cnt1)*d1(cnt1)) );
+        e1(cnt1) = (1-ue)*e1(cnt1) + ue*e_m1(cnt1); 
+        %count the number of line in S matrix 
+        if cnt1 ~= N_bit 
+            cnt1 = cnt1 + 1; 
+        end 
+    end 
+    %con2 
+    dif = result2 - result_av; 
+    if dif ~= 0 
+        term = sum(e2_old.*d2) - sum(e_old.*d)/4; 
+        %solve the matrix by generations 
+        e_m2(cnt2) = d2(cnt2)*( dif - (term-e2_old(cnt2)*d2(cnt2)) ); 
+        e2(cnt2) = (1-ue)*e2(cnt2) + ue*e_m2(cnt2); 
+        %count the number of line in S matrix 
+        if cnt2 ~= N_bit
+            cnt2 = cnt2 + 1; 
+        end 
+    end
+    %con3 
+    dif = result3 - result_av; 
+        if dif ~= 0 
+        term = sum(e3_old.*d3) - sum(e_old.*d)/4; 
+        %solve the matrix by generations 
+        e_m3(cnt3) = d3(cnt3)*( dif - (term-e3_old(cnt3)*d3(cnt3)) );
+        e3(cnt3) = (1-ue)*e3(cnt3) + ue*e_m3(cnt3); 
+        %count the number of line in S matrix 
+        if cnt3 ~= N_bit 
+            cnt3 = cnt3 + 1; 
+        end 
+    end 
+    %con4 
+    dif = result4 - result_av; 
+    if dif ~= 0 
+        term = sum(e4_old.*d4) - sum(e_old.*d)/4; 
+        %solve the matrix by generations 
+        e_m4(cnt4) = d4(cnt4)*( dif - (term-e4_old(cnt4)*d4(cnt4)) );
+        e4(cnt4) = (1-ue)*e4(cnt4) + ue*e_m4(cnt4); 
+        %count the number of line in S matrix 
+        if cnt4 ~= N_bit 
+            cnt4 = cnt4 + 1; 
+        end 
+    end 
+    if (cnt1 == N_bit)&&(cnt2 == N_bit)&&(cnt3 == N_bit)&&(cnt4 == N_bit) 
+        cnt1 = 1;cnt2 = 1;cnt3 = 1;cnt4 = 1; 
+        e1_old = e1; e2_old = e2; e3_old = e3; e4_old = e4; 
+        e_old = [e1,e2,e3,e4]; 
+        
+        %pr_size = 1/1024;
+        w1 = w1 - uw*e1;% + pr_size*(2*rand(1,N_bit)-1); 
+        w2 = w2 - uw*e2;% + pr_size*(2*rand(1,N_bit)-1); 
+        w3 = w3 - uw*e3;% + pr_size*(2*rand(1,N_bit)-1); 
+        w4 = w4 - uw*e4;% + pr_size*(2*rand(1,N_bit)-1); 
+        
+        w1(1) = (1-uw)*w1(1) + uw*(sum(w3(2:N_bit))); 
+        w1(1) = (1-uw)*w1(1) + uw*(w4(2)+sum(w2(3:N_bit))); 
+        w1(2) = (1-uw)*w1(2) + uw*(sum(w4(3:N_bit))); 
+        w2(1) = (1-uw)*w2(1) + uw*(sum(w4(2:N_bit))); 
+        w2(1) = (1-uw)*w2(1) + uw*(w1(2)+sum(w3(3:N_bit))); 
+        w2(2) = (1-uw)*w2(2) + uw*(sum(w1(3:N_bit))); 
+        w3(1) = (1-uw)*w3(1) + uw*(sum(w1(2:N_bit))); 
+        w3(1) = (1-uw)*w3(1) + uw*(w2(2)+sum(w4(3:N_bit))); 
+        w3(2) = (1-uw)*w3(2) + uw*(sum(w2(3:N_bit))); 
+        w4(1) = (1-uw)*w4(1) + uw*(sum(w2(2:N_bit))); 
+        w4(1) = (1-uw)*w4(1) + uw*(w3(2)+sum(w1(3:N_bit))); 
+        w4(2) = (1-uw)*w4(2) + uw*(sum(w3(3:N_bit))); 
+    end 
+    %result 
+    result_ideal = VIN - VIP; 
+    out_last = result_real; 
+    error1 = abs(result1/(sum(C_con_ideal)-1) - result_ideal); 
+    error_record1 = [error_record1,error1/Vref]; 
+    error2 = abs(result2/(sum(C_con_ideal)-1) - result_ideal); 
+    error_record2 = [error_record2,error2]; 
+    error3 = abs(result3/(sum(C_con_ideal)-1) - result_ideal); 
+    error_record3 = [error_record3,error3]; 
+    error4 = abs(result4/(sum(C_con_ideal)-1) - result_ideal); 
+    error_record4 = [error_record4,error4]; 
+    errora = abs((result1+result2+result3+result4)/4/(sum(C_con_ideal)-1) - result_ideal); 
+    errora_record = [errora_record,errora]; 
+    error = max([abs(result2-result1),abs(result3-result1),abs(result3-result2),abs(result4-result1),abs(result4-result2),abs(result4-result3)])/(sum(C_con_ideal)-1);
+    error_record = [error_record,error]; 
+    str=['running',num2str(k/number*100),'%'];
+    waitbar(k/number,h,str) 
+    if abs(w1(N_bit))>10 
+        break 
+    end 
+end 
+delete(h); 
+figure; 
+subplot(4,1,1);plot(error_record1); 
+subplot(4,1,2);plot(error_record2); 
+subplot(4,1,3);plot(error_record3); 
+subplot(4,1,4);plot(error_record4); 
+figure; 
+plot(errora_record); 
+figure; 
+plot(error_record);
